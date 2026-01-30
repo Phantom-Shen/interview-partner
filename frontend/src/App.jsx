@@ -1,34 +1,53 @@
 import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
+import Home from './components/Home'
+import InterviewForm from './components/InterviewForm'
+import QuestionCard from './components/QuestionCard'
 import './App.css'
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [currentView, setCurrentView] = useState('home');
+  const [questions, setQuestions] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  const handleStart = () => {
+    setCurrentView('form');
+  };
+
+  const handleFormSubmit = async (formData) => {
+    setLoading(true);
+    try {
+      const response = await fetch('http://localhost:8000/generate-questions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(formData),
+      });
+      const data = await response.json();
+      setQuestions(data.questions);
+      setCurrentView('questions');
+    } catch (error) {
+      console.error('Error generating questions:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAnswersSubmit = (answers) => {
+    // TODO: Send to backend for evaluation
+    console.log('Answers:', answers);
+    alert('Answers submitted! Evaluation coming soon.');
+  };
 
   return (
-    <>
-      <div>
-        <a href="https://vite.dev" target="_blank">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <h1>Vite + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.jsx</code> and save to test HMR
-        </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the Vite and React logos to learn more
-      </p>
-    </>
+    <div className="app">
+      {currentView === 'home' && <Home onStart={handleStart} />}
+      {currentView === 'form' && <InterviewForm onSubmit={handleFormSubmit} />}
+      {loading && <p>Loading questions...</p>}
+      {currentView === 'questions' && (
+        <QuestionCard questions={questions} onSubmitAnswers={handleAnswersSubmit} />
+      )}
+    </div>
   )
 }
 
