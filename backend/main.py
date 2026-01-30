@@ -17,6 +17,8 @@ class InterviewState(BaseModel):
     topic: str
     num_questions: int
     questions: list[str] = []
+    answers: list[str] = []
+    evaluation: str = ""
 
 # Initialize LLM
 llm = ChatOpenAI(model="gpt-4", temperature=0.7)
@@ -42,11 +44,19 @@ def generate_questions(state: InterviewState):
     state.questions = mock_questions[:state.num_questions]
     return state
 
+# Node for evaluating answers
+def evaluate_answers(state: InterviewState):
+    # Mock evaluation
+    state.evaluation = "Good job! Your answers show strong communication skills. Improvement: Be more specific with examples."
+    return state
+
 # Define graph
 workflow = StateGraph(InterviewState)
 workflow.add_node("generate_questions", generate_questions)
+workflow.add_node("evaluate_answers", evaluate_answers)
 workflow.set_entry_point("generate_questions")
-workflow.add_edge("generate_questions", END)
+workflow.add_edge("generate_questions", "evaluate_answers")
+workflow.add_edge("evaluate_answers", END)
 
 graph = workflow.compile()
 
@@ -67,6 +77,21 @@ async def generate_questions_endpoint(request: InterviewRequest):
     )
     result = graph.invoke(state)
     return {"questions": result.questions}
+
+# API endpoint for evaluation
+class EvaluationRequest(BaseModel):
+    answers: list[str]
+
+@app.post("/evaluate")
+async def evaluate_answers_endpoint(request: EvaluationRequest):
+    state = InterviewState(
+        job_aim="",  # Not needed for evaluation
+        topic="",
+        num_questions=len(request.answers),
+        answers=request.answers
+    )
+    result = graph.invoke(state)
+    return {"evaluation": result.evaluation}
 
 if __name__ == "__main__":
     import uvicorn

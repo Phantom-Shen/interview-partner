@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
+import useAudioRecorder from '../hooks/useAudioRecorder';
 
 const QuestionCard = ({ questions, onSubmitAnswers }) => {
   const [answers, setAnswers] = useState(questions.map(() => ''));
+  const [audioAnswers, setAudioAnswers] = useState(questions.map(() => null));
+  const { isRecording, audioBlob, startRecording, stopRecording } = useAudioRecorder();
 
   const handleAnswerChange = (index, value) => {
     const newAnswers = [...answers];
@@ -9,9 +12,23 @@ const QuestionCard = ({ questions, onSubmitAnswers }) => {
     setAnswers(newAnswers);
   };
 
+  const handleAudioRecord = (index) => {
+    if (isRecording) {
+      stopRecording();
+      // Assume audioBlob is set after stop
+      setTimeout(() => {
+        const newAudio = [...audioAnswers];
+        newAudio[index] = audioBlob;
+        setAudioAnswers(newAudio);
+      }, 100);
+    } else {
+      startRecording();
+    }
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
-    onSubmitAnswers(answers);
+    onSubmitAnswers(answers, audioAnswers);
   };
 
   return (
@@ -24,9 +41,12 @@ const QuestionCard = ({ questions, onSubmitAnswers }) => {
             <textarea
               value={answers[index]}
               onChange={(e) => handleAnswerChange(index, e.target.value)}
-              required
+              placeholder="Type your answer..."
             />
-            {/* TODO: Add audio button */}
+            <button type="button" onClick={() => handleAudioRecord(index)}>
+              {isRecording ? 'Stop Recording' : 'Record Audio'}
+            </button>
+            {audioAnswers[index] && <p>Audio recorded</p>}
           </div>
         ))}
         <button type="submit">Submit Answers</button>

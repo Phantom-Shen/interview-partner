@@ -33,10 +33,25 @@ function App() {
     }
   };
 
-  const handleAnswersSubmit = (answers) => {
-    // TODO: Send to backend for evaluation
-    console.log('Answers:', answers);
-    alert('Answers submitted! Evaluation coming soon.');
+  const handleAnswersSubmit = async (answers, audioAnswers) => {
+    setLoading(true);
+    try {
+      const response = await fetch('http://localhost:8000/evaluate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ answers }),
+      });
+      const data = await response.json();
+      setCurrentView('results');
+      // TODO: Show evaluation
+      alert(data.evaluation);
+    } catch (error) {
+      console.error('Error evaluating answers:', error);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
