@@ -33,14 +33,13 @@ question_prompt = PromptTemplate(
 
 # Node for generating questions
 def generate_questions(state: InterviewState):
-    chain = question_prompt | llm | StrOutputParser()
-    response = chain.invoke({
-        "job_aim": state.job_aim,
-        "topic": state.topic,
-        "num_questions": state.num_questions
-    })
-    questions = [q.strip() for q in response.split('\n') if q.strip()]
-    state.questions = questions[:state.num_questions]  # Limit to requested number
+    # Mock questions for testing
+    mock_questions = [
+        "Tell me about a time you faced a challenge at work.",
+        "How do you handle tight deadlines?",
+        "What are your strengths and weaknesses?"
+    ]
+    state.questions = mock_questions[:state.num_questions]
     return state
 
 # Define graph
