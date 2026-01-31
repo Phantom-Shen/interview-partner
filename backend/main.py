@@ -1,53 +1,59 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
-from langgraph import StateGraph, END
-from langchain_openai import ChatOpenAI
-from langchain_core.prompts import PromptTemplate
-from langchain_core.output_parsers import StrOutputParser
+from langgraph.graph import StateGraph, END
+import google.generativeai as genai
 import os
 
 app = FastAPI()
 
-# Set OpenAI API key
-os.environ["OPENAI_API_KEY"] = "your-openai-api-key-here"  # Replace with actual key
+# Add CORS
+from fastapi.middleware.cors import CORSMiddleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],  # Frontend URL
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Set API keys
+genai.configure(api_key="your-gemini-api-key-here")  # Replace with actual Gemini API key
 
 # Define state
 class InterviewState(BaseModel):
-    job_aim: str
+    jobAim: str
     topic: str
-    num_questions: int
+    numQuestions: int
     questions: list[str] = []
     answers: list[str] = []
     evaluation: str = ""
 
-# Initialize LLM
-llm = ChatOpenAI(model="gpt-4", temperature=0.7)
-
-# Prompt for question generation
-question_prompt = PromptTemplate(
-    input_variables=["job_aim", "topic", "num_questions"],
-    template="""
-    Generate {num_questions} interview questions for a {job_aim} position, focusing on {topic}.
-    Questions should be appropriate for an interview setting.
-    Return only the list of questions, one per line.
-    """
-)
+# Initialize Gemini model
+model = genai.GenerativeModel('gemini-1.5-flash')
 
 # Node for generating questions
 def generate_questions(state: InterviewState):
-    # Mock questions for testing
-    mock_questions = [
-        "Tell me about a time you faced a challenge at work.",
-        "How do you handle tight deadlines?",
-        "What are your strengths and weaknesses?"
-    ]
-    state.questions = mock_questions[:state.num_questions]
+    prompt = f"""
+    Generate {state.numQuestions} interview questions for a {state.jobAim} position, focusing on {state.topic}.
+    Questions should be appropriate for an interview setting.
+    Return only the list of questions, one per line, numbered.
+    """
+    response = model.generate_content(prompt)
+    questions_text = response.text.strip()
+    # Parse the response into a list
+    questions = [line.strip().lstrip('0123456789. ') for line in questions_text.split('\n') if line.strip()]
+    state.questions = questions[:state.numQuestions]
     return state
 
 # Node for evaluating answers
 def evaluate_answers(state: InterviewState):
-    # Mock evaluation
-    state.evaluation = "Good job! Your answers show strong communication skills. Improvement: Be more specific with examples."
+    answers_text = "\n".join([f"Q{i+1}: {state.questions[i] if i < len(state.questions) else 'Unknown'}\nA{i+1}: {answer}" for i, answer in enumerate(state.answers)])
+    prompt = f"""
+    Evaluate the following interview answers. Provide constructive feedback, strengths, and areas for improvement.
+    {answers_text}
+    """
+    response = model.generate_content(prompt)
+    state.evaluation = response.text.strip()
     return state
 
 # Define graph
@@ -62,21 +68,21 @@ graph = workflow.compile()
 
 # API endpoint
 class InterviewRequest(BaseModel):
-    job_aim: str
+    jobAim: str
     topic: str
-    num_questions: int
+    numQuestions: int
 
 @app.post("/generate-questions")
 async def generate_questions_endpoint(request: InterviewRequest):
-    if request.num_questions > 5:
+    if request.numQuestions > 5:
         raise HTTPException(status_code=400, detail="Maximum 5 questions allowed")
     state = InterviewState(
-        job_aim=request.job_aim,
+        jobAim=request.jobAim,
         topic=request.topic,
-        num_questions=request.num_questions
+        numQuestions=request.numQuestions
     )
     result = graph.invoke(state)
-    return {"questions": result.questions}
+    return {"questions": result["questions"]}
 
 # API endpoint for evaluation
 class EvaluationRequest(BaseModel):
@@ -85,14 +91,14 @@ class EvaluationRequest(BaseModel):
 @app.post("/evaluate")
 async def evaluate_answers_endpoint(request: EvaluationRequest):
     state = InterviewState(
-        job_aim="",  # Not needed for evaluation
+        jobAim="",  # Not needed for evaluation
         topic="",
-        num_questions=len(request.answers),
+        numQuestions=len(request.answers),
         answers=request.answers
     )
     result = graph.invoke(state)
-    return {"evaluation": result.evaluation}
+    return {"evaluation": result["evaluation"]}
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host="0.0.0.0", port=8006)

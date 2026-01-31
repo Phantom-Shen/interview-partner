@@ -16,7 +16,7 @@ function App() {
   const handleFormSubmit = async (formData) => {
     setLoading(true);
     try {
-      const response = await fetch('http://localhost:8000/generate-questions', {
+      const response = await fetch('http://localhost:8006/generate-questions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -36,7 +36,7 @@ function App() {
   const handleAnswersSubmit = async (answers, audioAnswers) => {
     setLoading(true);
     try {
-      const response = await fetch('http://localhost:8000/evaluate', {
+      const response = await fetch('http://localhost:8006/evaluate', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
