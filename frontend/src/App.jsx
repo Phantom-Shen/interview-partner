@@ -2,11 +2,13 @@ import { useState } from 'react'
 import Home from './components/Home'
 import InterviewForm from './components/InterviewForm'
 import QuestionCard from './components/QuestionCard'
+import Results from './components/Results'
 import './App.css'
 
 function App() {
   const [currentView, setCurrentView] = useState('home');
   const [questions, setQuestions] = useState([]);
+  const [evaluation, setEvaluation] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handleStart = () => {
@@ -16,7 +18,7 @@ function App() {
   const handleFormSubmit = async (formData) => {
     setLoading(true);
     try {
-      const response = await fetch('http://localhost:8006/generate-questions', {
+      const response = await fetch('http://localhost:8009/generate-questions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -36,7 +38,7 @@ function App() {
   const handleAnswersSubmit = async (answers, audioAnswers) => {
     setLoading(true);
     try {
-      const response = await fetch('http://localhost:8006/evaluate', {
+      const response = await fetch('http://localhost:8009/evaluate', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -44,9 +46,8 @@ function App() {
         body: JSON.stringify({ answers }),
       });
       const data = await response.json();
+      setEvaluation(data.evaluation);
       setCurrentView('results');
-      // TODO: Show evaluation
-      alert(data.evaluation);
     } catch (error) {
       console.error('Error evaluating answers:', error);
     } finally {
@@ -62,6 +63,7 @@ function App() {
       {currentView === 'questions' && (
         <QuestionCard questions={questions} onSubmitAnswers={handleAnswersSubmit} />
       )}
+      {currentView === 'results' && <Results evaluation={evaluation} />}
     </div>
   )
 }

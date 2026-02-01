@@ -4,7 +4,9 @@ import useAudioRecorder from '../hooks/useAudioRecorder';
 const QuestionCard = ({ questions, onSubmitAnswers }) => {
   const [answers, setAnswers] = useState(questions.map(() => ''));
   const [audioAnswers, setAudioAnswers] = useState(questions.map(() => null));
-  const { isRecording, audioBlob, startRecording, stopRecording } = useAudioRecorder();
+  const [isTranscribing, setIsTranscribing] = useState(questions.map(() => false));
+  const [transcriptionError, setTranscriptionError] = useState(questions.map(() => null));
+  const { isRecording, audioBlob, startRecording, stopRecording, transcribeAudio } = useAudioRecorder();
 
   const handleAnswerChange = (index, value) => {
     const newAnswers = [...answers];
@@ -12,17 +14,39 @@ const QuestionCard = ({ questions, onSubmitAnswers }) => {
     setAnswers(newAnswers);
   };
 
-  const handleAudioRecord = (index) => {
+  const handleAudioRecord = async (index) => {
     if (isRecording) {
-      stopRecording();
-      // Assume audioBlob is set after stop
-      setTimeout(() => {
-        const newAudio = [...audioAnswers];
-        newAudio[index] = audioBlob;
-        setAudioAnswers(newAudio);
-      }, 100);
+      await stopRecording();
+      const newAudio = [...audioAnswers];
+      newAudio[index] = audioBlob;
+      setAudioAnswers(newAudio);
     } else {
       startRecording();
+    }
+  };
+
+  const handleSpeechToText = async (index) => {
+    if (audioAnswers[index]) {
+      setIsTranscribing(prev => prev.map((t, i) => i === index ? true : t));
+      setTranscriptionError(prev => prev.map((t, i) => i === index ? null : t));
+      
+      try {
+        const transcription = await transcribeAudio(audioAnswers[index]);
+        
+        if (transcription.includes('Error') || transcription.includes('not supported')) {
+          setTranscriptionError(prev => prev.map((t, i) => i === index ? transcription : t));
+        } else {
+          const newAnswers = [...answers];
+          newAnswers[index] = transcription;
+          setAnswers(newAnswers);
+          setTranscriptionError(prev => prev.map((t, i) => i === index ? null : t));
+        }
+      } catch (error) {
+        console.error('Transcription error:', error);
+        setTranscriptionError(prev => prev.map((t, i) => i === index ? 'Error transcribing audio. Please try again.' : t));
+      } finally {
+        setIsTranscribing(prev => prev.map((t, i) => i === index ? false : t));
+      }
     }
   };
 
@@ -46,7 +70,15 @@ const QuestionCard = ({ questions, onSubmitAnswers }) => {
             <button type="button" onClick={() => handleAudioRecord(index)}>
               {isRecording ? 'Stop Recording' : 'Record Audio'}
             </button>
-            {audioAnswers[index] && <p>Audio recorded</p>}
+            {audioAnswers[index] && (
+              <>
+                <button type="button" onClick={() => handleSpeechToText(index)} disabled={isTranscribing[index]}>
+                  {isTranscribing[index] ? 'Transcribing...' : 'Speech to Text'}
+                </button>
+                {transcriptionError[index] && <p className="error">{transcriptionError[index]}</p>}
+                <p>Audio recorded</p>
+              </>
+            )}
           </div>
         ))}
         <button type="submit">Submit Answers</button>
